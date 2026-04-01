@@ -1,0 +1,1414 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no"/>
+<title>川麻奶茶局</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🀄</text></svg>"/>
+<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<style>
+*,*::before,*::after{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;overflow:hidden;touch-action:manipulation}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Hiragino Sans GB','Microsoft YaHei',sans-serif;background:#1a472a;color:#f5efe6;user-select:none;-webkit-user-select:none}
+
+/* ============ Lobby ============ */
+#lobby{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#2d1b0e 0%,#1a472a 50%,#0d3320 100%);z-index:100;transition:opacity .5s;padding:20px}
+#lobby.hidden{opacity:0;pointer-events:none}
+.lobby-icon{font-size:80px;animation:bounce 2s ease-in-out infinite}
+.lobby-title{font-size:clamp(32px,8vw,52px);font-weight:900;background:linear-gradient(135deg,#d4a76a,#f0d4a0,#d4a76a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin:16px 0 8px}
+.lobby-sub{font-size:clamp(16px,4vw,22px);color:#e8c99b;margin-bottom:8px}
+.lobby-rule{color:rgba(245,239,230,.6);font-size:14px;max-width:360px;text-align:center;line-height:1.8;margin:16px 0 24px}
+.lobby-btn{padding:16px 48px;border-radius:60px;border:2px solid #d4a76a;background:linear-gradient(135deg,rgba(212,167,106,.15),rgba(212,167,106,.05));color:#f0d4a0;font-size:20px;font-weight:700;cursor:pointer;transition:all .3s;letter-spacing:2px}
+.lobby-btn:hover,.lobby-btn:active{background:linear-gradient(135deg,rgba(212,167,106,.3),rgba(212,167,106,.15));transform:scale(1.05);box-shadow:0 0 40px rgba(212,167,106,.3)}
+.lobby-btns{display:flex;flex-direction:column;gap:12px;align-items:center}
+.lobby-btn-row{display:flex;gap:12px}
+.lobby-btn-sm{padding:12px 24px;border-radius:40px;border:1px solid rgba(212,167,106,.5);background:rgba(212,167,106,.08);color:#e8c99b;font-size:16px;font-weight:600;cursor:pointer;transition:all .3s}
+.lobby-btn-sm:hover,.lobby-btn-sm:active{background:rgba(212,167,106,.2);transform:scale(1.05)}
+@keyframes bounce{0%,100%{transform:translateY(0)}50%{transform:translateY(-15px)}}
+
+/* ============ Join Dialog ============ */
+#join-dialog{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,51,32,.97);z-index:110;padding:20px}
+#join-dialog.active{display:flex}
+.join-title{font-size:24px;font-weight:700;color:#f0d4a0;margin-bottom:24px}
+.join-input{width:220px;padding:12px 16px;border-radius:12px;border:2px solid rgba(212,167,106,.3);background:rgba(0,0,0,.3);color:#f5efe6;font-size:20px;text-align:center;font-weight:700;letter-spacing:6px;outline:none;margin-bottom:12px;text-transform:uppercase}
+.join-input:focus{border-color:#d4a76a}
+.join-input-name{letter-spacing:0;font-size:16px;font-weight:400}
+.join-btns{display:flex;gap:12px;margin-top:12px}
+.join-status{color:rgba(245,239,230,.5);font-size:14px;margin-top:12px;min-height:20px}
+
+/* ============ Waiting Room ============ */
+#waiting-room{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(135deg,#2d1b0e 0%,#1a472a 50%,#0d3320 100%);z-index:105;padding:20px}
+#waiting-room.active{display:flex}
+.wr-title{font-size:20px;color:#e8c99b;font-weight:600;margin-bottom:4px}
+.wr-code{font-size:clamp(36px,10vw,56px);font-weight:900;letter-spacing:8px;background:linear-gradient(135deg,#d4a76a,#f0d4a0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;margin:4px 0;cursor:pointer}
+.wr-code-hint{font-size:13px;color:rgba(245,239,230,.4);margin-bottom:20px}
+.wr-seats{display:flex;flex-direction:column;gap:8px;width:100%;max-width:320px;margin-bottom:20px}
+.wr-seat{display:flex;align-items:center;gap:10px;padding:10px 16px;border-radius:12px;background:rgba(0,0,0,.2);border:1px solid rgba(255,255,255,.1)}
+.wr-seat.occupied{border-color:rgba(212,167,106,.3)}
+.wr-seat.is-me{border-color:#d4a76a;background:rgba(212,167,106,.1)}
+.wr-seat-avatar{font-size:24px}
+.wr-seat-name{flex:1;font-size:15px;font-weight:600}
+.wr-seat-tag{font-size:11px;padding:2px 8px;border-radius:10px;background:rgba(212,167,106,.15);color:#d4a76a}
+.wr-seat-empty{color:rgba(245,239,230,.3);font-style:italic}
+.wr-btns{display:flex;gap:12px}
+.wr-status{color:rgba(245,239,230,.5);font-size:14px;margin-top:12px}
+
+/* ============ Choose Lack ============ */
+#choose-lack{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,51,32,.97);z-index:90;padding:20px}
+#choose-lack.active{display:flex}
+.lack-title{font-size:28px;font-weight:700;color:#f0d4a0;margin-bottom:8px}
+.lack-desc{color:rgba(245,239,230,.6);font-size:15px;margin-bottom:32px;text-align:center;line-height:1.6}
+.lack-options{display:flex;gap:20px}
+.lack-btn{width:90px;height:120px;border-radius:16px;border:2px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;cursor:pointer;transition:all .3s;font-size:28px;font-weight:700}
+.lack-btn:hover,.lack-btn:active{transform:translateY(-4px);box-shadow:0 8px 30px rgba(0,0,0,.3)}
+.lack-btn[data-suit="wan"]{color:#cc2200}.lack-btn[data-suit="wan"]:hover{border-color:#cc2200;background:rgba(204,34,0,.15)}
+.lack-btn[data-suit="tiao"]{color:#228833}.lack-btn[data-suit="tiao"]:hover{border-color:#228833;background:rgba(34,136,51,.15)}
+.lack-btn[data-suit="tong"]{color:#2255bb}.lack-btn[data-suit="tong"]:hover{border-color:#2255bb;background:rgba(34,85,187,.15)}
+.lack-btn span:last-child{font-size:14px;opacity:.7}
+.lack-hand-preview{margin-top:24px;display:flex;gap:2px;justify-content:center;align-items:flex-end;flex-wrap:wrap}
+.lack-hand-preview .tile{width:34px;height:46px;font-size:11px}
+.lack-hand-preview .suit-gap{width:10px}
+.lack-count{margin-top:12px;font-size:13px;color:rgba(245,239,230,.5)}
+
+/* ============ Game Table ============ */
+#game-table{position:fixed;inset:0;display:none;flex-direction:column;background:#1a472a;background-image:radial-gradient(ellipse at center,#1f5533 0%,#1a472a 60%,#0d3320 100%);z-index:80}
+#game-table.active{display:flex}
+.table-felt{position:absolute;inset:0;opacity:.08;background-image:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(255,255,255,.03) 2px,rgba(255,255,255,.03) 4px)}
+.top-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 12px;flex-shrink:0;position:relative;z-index:5}
+.top-bar-left,.top-bar-right{display:flex;align-items:center;gap:8px}
+.deck-count{background:rgba(0,0,0,.3);padding:4px 12px;border-radius:20px;font-size:13px;color:#d4a76a;font-weight:600}
+.room-tag{background:rgba(212,167,106,.15);padding:4px 10px;border-radius:20px;font-size:12px;color:#d4a76a;font-weight:600}
+.exit-btn{width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(0,0,0,.3);color:#fff;font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .3s}
+.exit-btn:hover{background:rgba(255,0,0,.3);border-color:rgba(255,0,0,.5)}
+.ai-area{flex:1;display:flex;flex-direction:column;gap:4px;padding:0 12px;overflow:hidden;position:relative;z-index:2;min-height:0}
+.ai-player{display:flex;align-items:center;gap:8px;padding:6px 10px;border-radius:12px;background:rgba(0,0,0,.2);transition:all .3s;flex-shrink:0}
+.ai-player.is-current{background:rgba(212,167,106,.15);box-shadow:0 0 15px rgba(212,167,106,.2)}
+.ai-player.is-won{background:rgba(0,180,80,.15)}
+.ai-player.is-disconnected{opacity:.5}
+.ai-avatar{font-size:24px;flex-shrink:0}
+.ai-info{flex:1;min-width:0}
+.ai-name{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-status{font-size:11px;color:rgba(245,239,230,.5);margin-top:1px}
+.ai-lack{font-size:11px;padding:1px 6px;border-radius:4px;display:inline-block}
+.ai-lack[data-suit="wan"]{color:#cc2200;background:rgba(204,34,0,.12)}
+.ai-lack[data-suit="tiao"]{color:#228833;background:rgba(34,136,51,.12)}
+.ai-lack[data-suit="tong"]{color:#2255bb;background:rgba(34,85,187,.12)}
+.ai-melds{display:flex;gap:2px;flex-shrink:0}
+.ai-melds .tile{width:22px;height:30px;font-size:8px}
+.ai-tiles{display:flex;gap:1px;flex-shrink:0;margin-left:4px}
+.ai-tile-back{width:18px;height:26px;border-radius:3px;background:linear-gradient(135deg,#2255aa,#1a4488);border:1px solid rgba(255,255,255,.15);box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.discard-area{padding:6px 12px;position:relative;z-index:3;flex-shrink:0}
+.discard-label{font-size:11px;color:rgba(245,239,230,.3);margin-bottom:4px;text-align:center}
+.discard-pool{display:flex;flex-wrap:wrap;gap:2px;justify-content:center;min-height:36px;max-height:80px;overflow:hidden;padding:4px;border-radius:8px;background:rgba(0,0,0,.15)}
+.discard-pool .tile{width:26px;height:36px;font-size:9px;cursor:default;opacity:.8}
+.last-discard{animation:tile-glow 1s ease-in-out infinite}
+@keyframes tile-glow{0%,100%{box-shadow:0 0 4px rgba(212,167,106,.3)}50%{box-shadow:0 0 12px rgba(212,167,106,.6)}}
+.player-area{flex-shrink:0;padding:8px 8px 12px;position:relative;z-index:10;background:linear-gradient(0deg,rgba(0,0,0,.25) 0%,transparent 100%)}
+.player-info-bar{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding:0 4px}
+.player-name-area{display:flex;align-items:center;gap:6px}
+.player-name{font-size:14px;font-weight:600}
+.player-lack{font-size:11px;padding:1px 6px;border-radius:4px}
+.player-lack[data-suit="wan"]{color:#cc2200;background:rgba(204,34,0,.15)}
+.player-lack[data-suit="tiao"]{color:#228833;background:rgba(34,136,51,.15)}
+.player-lack[data-suit="tong"]{color:#2255bb;background:rgba(34,85,187,.15)}
+.turn-indicator{font-size:12px;color:#d4a76a;font-weight:600;animation:pulse 1.5s ease-in-out infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+.player-melds{display:flex;gap:6px;margin-bottom:6px;justify-content:center;flex-wrap:wrap;min-height:0}
+.meld-group{display:flex;gap:1px;padding:2px 4px;background:rgba(0,0,0,.15);border-radius:6px}
+.meld-group .tile{width:30px;height:42px;font-size:10px;cursor:default}
+.hand-container{display:flex;justify-content:center;align-items:flex-end;gap:0;padding:0 2px;min-height:62px;overflow-x:auto;overflow-y:visible;-webkit-overflow-scrolling:touch}
+.hand-tiles{display:flex;gap:1px;justify-content:center;flex-shrink:0;align-items:flex-end}
+.hand-tiles .tile{flex-shrink:0}
+.suit-gap{width:8px;flex-shrink:0}
+.hand-drawn{margin-left:10px;position:relative}
+.hand-drawn::before{content:'';position:absolute;left:-6px;top:10%;height:80%;width:1px;background:rgba(255,255,255,.2)}
+.tile{width:38px;height:54px;border-radius:5px;background:linear-gradient(180deg,#faf6ee 0%,#ede5d5 100%);border:1px solid #c8c0b0;box-shadow:0 2px 4px rgba(0,0,0,.25),inset 0 1px 0 rgba(255,255,255,.6);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:transform .15s,box-shadow .15s;font-weight:700;position:relative;line-height:1}
+.tile:active{transform:scale(.95)}
+.tile.selected{transform:translateY(-10px);box-shadow:0 6px 16px rgba(212,167,106,.5)}
+.tile-value{font-size:16px;line-height:1.1}
+.tile-suit{font-size:10px;line-height:1;opacity:.8}
+.tile.suit-wan .tile-value,.tile.suit-wan .tile-suit{color:#cc2200}
+.tile.suit-tiao .tile-value,.tile.suit-tiao .tile-suit{color:#228833}
+.tile.suit-tong .tile-value,.tile.suit-tong .tile-suit{color:#2255bb}
+.tile.is-lack{opacity:.5;border-color:#aa8888}
+.action-bar{display:flex;justify-content:center;gap:8px;padding:8px;flex-shrink:0;min-height:50px;position:relative;z-index:15}
+.action-bar:empty{min-height:8px}
+.act-btn{padding:10px 20px;border-radius:30px;border:none;font-size:16px;font-weight:700;cursor:pointer;transition:all .2s;letter-spacing:1px}
+.act-btn:active{transform:scale(.95)}
+.act-btn-discard{background:linear-gradient(135deg,#d4a76a,#c49555);color:#2d1b0e}
+.act-btn-pong{background:linear-gradient(135deg,#44aa66,#339955);color:#fff}
+.act-btn-kong{background:linear-gradient(135deg,#cc8833,#bb7722);color:#fff}
+.act-btn-win{background:linear-gradient(135deg,#ee4444,#cc2222);color:#fff;animation:win-pulse 1s ease-in-out infinite}
+.act-btn-pass{background:rgba(255,255,255,.1);color:rgba(255,255,255,.7);border:1px solid rgba(255,255,255,.2)}
+@keyframes win-pulse{0%,100%{box-shadow:0 0 8px rgba(238,68,68,.3)}50%{box-shadow:0 0 20px rgba(238,68,68,.6)}}
+
+/* ============ Result ============ */
+#result{position:fixed;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,20,15,.95);backdrop-filter:blur(10px);z-index:200;padding:20px}
+#result.active{display:flex}
+.result-icon{font-size:80px;animation:result-bounce .6s ease-out}
+.result-heading{font-size:clamp(24px,6vw,36px);font-weight:900;margin:12px 0;background:linear-gradient(135deg,#d4a76a,#f0d4a0);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text}
+.result-winner{font-size:18px;color:#44dd77;margin-bottom:16px;font-weight:600}
+.result-losers{display:flex;flex-direction:column;gap:8px;align-items:center;margin:8px 0 24px}
+.result-loser{display:flex;align-items:center;gap:8px;padding:8px 20px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.1)}
+.result-loser-name{font-size:16px;font-weight:600}
+.result-loser-penalty{font-size:14px;color:#e8c99b}
+.result-draw{font-size:18px;color:#d4a76a;margin-bottom:16px}
+.result-btns{display:flex;gap:12px;margin-top:16px}
+.result-btn{padding:14px 32px;border-radius:40px;font-size:16px;font-weight:700;cursor:pointer;transition:all .3s;letter-spacing:1px}
+.result-btn-play{background:linear-gradient(135deg,#44aa66,#339955);border:none;color:#fff}
+.result-btn-play:hover{transform:scale(1.05);box-shadow:0 0 30px rgba(68,170,102,.4)}
+.result-btn-quit{background:transparent;border:1px solid rgba(255,255,255,.3);color:#fff}
+.result-btn-quit:hover{border-color:#d4a76a;color:#d4a76a}
+@keyframes result-bounce{0%{transform:scale(0) rotate(-20deg);opacity:0}60%{transform:scale(1.2) rotate(5deg);opacity:1}100%{transform:scale(1) rotate(0)}}
+
+.toast{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%) scale(0);font-size:clamp(28px,8vw,48px);font-weight:900;color:#ffd700;text-shadow:0 0 20px rgba(255,215,0,.5),0 4px 8px rgba(0,0,0,.5);z-index:300;pointer-events:none;transition:transform .3s cubic-bezier(.68,-.55,.265,1.55),opacity .3s;opacity:0;white-space:nowrap}
+.toast.show{transform:translate(-50%,-50%) scale(1);opacity:1}
+.toast.hide{transform:translate(-50%,-60%) scale(.8);opacity:0}
+
+@media(max-width:400px){
+.tile{width:30px;height:44px;border-radius:4px}.tile-value{font-size:13px}.tile-suit{font-size:8px}
+.hand-drawn{margin-left:6px}.meld-group .tile{width:24px;height:34px;font-size:8px}
+.act-btn{padding:8px 14px;font-size:14px}.ai-player{padding:4px 8px}
+.discard-pool .tile{width:22px;height:30px;font-size:8px}.ai-tile-back{width:14px;height:22px}
+}
+@media(max-width:340px){.tile{width:26px;height:40px}.tile-value{font-size:12px}.tile-suit{font-size:7px}}
+@media(min-width:600px){.tile{width:44px;height:60px}.tile-value{font-size:18px}.tile-suit{font-size:11px}}
+</style>
+</head>
+<body>
+
+<!-- Lobby -->
+<div id="lobby">
+  <div class="lobby-icon">🀄</div>
+  <div class="lobby-title">川麻奶茶局</div>
+  <div class="lobby-sub">输了的请奶茶！</div>
+  <div class="lobby-rule">四川麻将 · 血战到底<br/>缺一门 · 碰杠胡<br/>最后没胡的人请客喝奶茶~</div>
+  <div class="lobby-btns">
+    <button class="lobby-btn" onclick="G.startLocalGame()">单人模式</button>
+    <div class="lobby-btn-row">
+      <button class="lobby-btn-sm" onclick="UI.showCreateRoom()">创建房间</button>
+      <button class="lobby-btn-sm" onclick="UI.showJoinDialog()">加入房间</button>
+    </div>
+  </div>
+</div>
+
+<!-- Join Dialog -->
+<div id="join-dialog">
+  <div class="join-title">加入房间</div>
+  <input class="join-input" id="join-code" maxlength="4" placeholder="房间码" autocomplete="off"/>
+  <input class="join-input join-input-name" id="join-name" maxlength="8" placeholder="你的昵称" autocomplete="off"/>
+  <div class="join-btns">
+    <button class="lobby-btn-sm" onclick="UI.doJoin()">加入</button>
+    <button class="lobby-btn-sm" onclick="UI.hideJoinDialog()">返回</button>
+  </div>
+  <div class="join-status" id="join-status"></div>
+</div>
+
+<!-- Waiting Room -->
+<div id="waiting-room">
+  <div class="wr-title">房间号</div>
+  <div class="wr-code" id="wr-code" onclick="UI.copyCode()"></div>
+  <div class="wr-code-hint">点击复制房间码，发给朋友</div>
+  <div class="wr-seats" id="wr-seats"></div>
+  <div class="wr-btns" id="wr-btns"></div>
+  <div class="wr-status" id="wr-status"></div>
+</div>
+
+<!-- Choose Lack -->
+<div id="choose-lack">
+  <div class="lack-title">选 缺</div>
+  <div class="lack-desc">选择一门花色，打掉手中所有该花色的牌才能胡牌</div>
+  <div id="lack-hand-preview" class="lack-hand-preview"></div>
+  <div id="lack-count" class="lack-count"></div>
+  <div class="lack-options">
+    <div class="lack-btn" data-suit="wan" onclick="G.chooseLack('wan')"><span>万</span><span>万子</span></div>
+    <div class="lack-btn" data-suit="tiao" onclick="G.chooseLack('tiao')"><span>条</span><span>条子</span></div>
+    <div class="lack-btn" data-suit="tong" onclick="G.chooseLack('tong')"><span>筒</span><span>饼子</span></div>
+  </div>
+</div>
+
+<!-- Game Table -->
+<div id="game-table">
+  <div class="table-felt"></div>
+  <div class="top-bar">
+    <div class="top-bar-left">
+      <div class="deck-count" id="deck-count">剩余 0</div>
+      <div class="room-tag" id="room-tag" style="display:none"></div>
+    </div>
+    <div class="top-bar-right">
+      <button class="exit-btn" onclick="G.exitGame()" title="退出">&times;</button>
+    </div>
+  </div>
+  <div class="ai-area" id="ai-area"></div>
+  <div class="discard-area">
+    <div class="discard-label">出牌区</div>
+    <div class="discard-pool" id="discard-pool"></div>
+  </div>
+  <div class="player-area">
+    <div class="player-info-bar">
+      <div class="player-name-area">
+        <span class="player-name" id="player-name">你</span>
+        <span class="player-lack" id="player-lack" style="display:none"></span>
+      </div>
+      <span class="turn-indicator" id="turn-indicator" style="display:none">轮到你了</span>
+    </div>
+    <div class="player-melds" id="player-melds"></div>
+    <div class="hand-container" id="hand-container"></div>
+  </div>
+  <div class="action-bar" id="action-bar"></div>
+</div>
+
+<!-- Result -->
+<div id="result">
+  <div class="result-icon" id="result-icon"></div>
+  <div class="result-heading" id="result-heading"></div>
+  <div id="result-body"></div>
+  <div class="result-btns">
+    <button class="result-btn result-btn-play" id="result-play-btn">再来一局</button>
+    <button class="result-btn result-btn-quit" onclick="G.backToLobby()">返回</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ===================== TILE SYSTEM =====================
+const SUITS = ['wan','tiao','tong'];
+const SUIT_LABELS = {wan:'万',tiao:'条',tong:'筒'};
+const VALUE_LABELS = ['','一','二','三','四','五','六','七','八','九'];
+const AVATARS_DEFAULT = ['😎','🧋','🍠','🥭'];
+const AI_NAMES = ['珍珠奶茶','芋泥啵啵','杨枝甘露'];
+
+let tileIdCounter = 0;
+function createTile(suit, value) { return { suit, value, id: tileIdCounter++ }; }
+function tileKey(t) { return t.suit + '-' + t.value; }
+function tileSortKey(t) { return SUITS.indexOf(t.suit) * 10 + t.value; }
+function sortTiles(tiles) { tiles.sort((a, b) => tileSortKey(a) - tileSortKey(b)); }
+
+function createDeck() {
+  const deck = [];
+  for (const suit of SUITS) for (let v = 1; v <= 9; v++) for (let i = 0; i < 4; i++) deck.push(createTile(suit, v));
+  return deck;
+}
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
+}
+
+// ===================== WIN DETECTION =====================
+function tilesToCounts(tiles) {
+  const c = {};
+  for (const t of tiles) { const k = tileKey(t); c[k] = (c[k] || 0) + 1; }
+  return c;
+}
+function canFormSets(counts, needed) {
+  if (needed === 0) { for (const k in counts) { if (counts[k] > 0) return false; } return true; }
+  let firstKey = null;
+  for (const k in counts) { if (counts[k] > 0) { firstKey = k; break; } }
+  if (!firstKey) return needed === 0;
+  const [suit, vs] = firstKey.split('-'); const v = parseInt(vs);
+  if (counts[firstKey] >= 3) {
+    counts[firstKey] -= 3;
+    if (canFormSets(counts, needed - 1)) { counts[firstKey] += 3; return true; }
+    counts[firstKey] += 3;
+  }
+  const k2 = suit + '-' + (v+1), k3 = suit + '-' + (v+2);
+  if ((counts[k2]||0) > 0 && (counts[k3]||0) > 0) {
+    counts[firstKey]--; counts[k2]--; counts[k3]--;
+    if (canFormSets(counts, needed - 1)) { counts[firstKey]++; counts[k2]++; counts[k3]++; return true; }
+    counts[firstKey]++; counts[k2]++; counts[k3]++;
+  }
+  return false;
+}
+function isWinningHand(handTiles, meldCount) {
+  const needed = 4 - meldCount;
+  const counts = tilesToCounts(handTiles);
+  for (const k in counts) {
+    if (counts[k] >= 2) { counts[k] -= 2; if (canFormSets(counts, needed)) { counts[k] += 2; return true; } counts[k] += 2; }
+  }
+  if (meldCount === 0 && handTiles.length === 14) {
+    let allPairs = true;
+    for (const k in counts) { if (counts[k] !== 2 && counts[k] !== 4) { allPairs = false; break; } }
+    if (allPairs) { let pc = 0; for (const k in counts) pc += counts[k]/2; if (pc === 7) return true; }
+  }
+  return false;
+}
+function hasLackSuit(tiles, lackSuit) { return tiles.some(t => t.suit === lackSuit); }
+function canPlayerWin(player) { if (hasLackSuit(player.hand, player.lackSuit)) return false; return isWinningHand(player.hand, player.melds.length); }
+function countSuit(tiles, suit) { return tiles.filter(t => t.suit === suit).length; }
+function canWinWith(player, tile) {
+  if (tile.suit === player.lackSuit) return false;
+  const testHand = [...player.hand, tile];
+  if (hasLackSuit(testHand, player.lackSuit)) return false;
+  return isWinningHand(testHand, player.melds.length);
+}
+
+// ===================== TILE DOM =====================
+function createTileDOM(tile, extraClass) {
+  const el = document.createElement('div');
+  el.className = 'tile suit-' + tile.suit + (extraClass ? ' ' + extraClass : '');
+  el.dataset.id = tile.id;
+  el.innerHTML = '<span class="tile-value">' + VALUE_LABELS[tile.value] + '</span><span class="tile-suit">' + SUIT_LABELS[tile.suit] + '</span>';
+  return el;
+}
+
+// ===================== NETWORK =====================
+const Net = {
+  mode: 'local', // 'local' | 'host' | 'client'
+  peer: null,
+  connections: new Map(), // slotIndex -> conn
+  hostConn: null,
+  roomCode: '',
+  myIndex: 0,
+  myName: '你',
+  playerSlots: [],
+  waitingForTurn: false,
+  pendingReactions: null,
+  lackChoices: null,
+  turnTimer: null,
+  reactionTimer: null,
+  lackTimer: null,
+
+  generateCode() {
+    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    let c = ''; for (let i = 0; i < 4; i++) c += chars[Math.floor(Math.random() * chars.length)]; return c;
+  },
+
+  createRoom(name) {
+    this.mode = 'host';
+    this.myIndex = 0;
+    this.myName = name || '房主';
+    this.roomCode = this.generateCode();
+    this.playerSlots = [
+      {name: this.myName, avatar: AVATARS_DEFAULT[0], isAI: false, isConnected: true},
+      {name: AI_NAMES[0], avatar: AVATARS_DEFAULT[1], isAI: true, isConnected: false},
+      {name: AI_NAMES[1], avatar: AVATARS_DEFAULT[2], isAI: true, isConnected: false},
+      {name: AI_NAMES[2], avatar: AVATARS_DEFAULT[3], isAI: true, isConnected: false}
+    ];
+    this.peer = new Peer('MJ-' + this.roomCode);
+    this.peer.on('open', () => { UI.showWaitingRoom(); });
+    this.peer.on('error', (err) => {
+      if (err.type === 'unavailable-id') { alert('房间码冲突，请重试'); this.cleanup(); return; }
+      console.error('Peer error:', err);
+    });
+    this.peer.on('connection', (conn) => this._onHostConnection(conn));
+  },
+
+  _onHostConnection(conn) {
+    conn.on('open', () => {
+      const onFirst = (raw) => {
+        const data = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (data.type !== 'join') return;
+        conn.off('data', onFirst);
+        let slot = -1;
+        for (let i = 1; i < 4; i++) { if (this.playerSlots[i].isAI) { slot = i; break; } }
+        if (slot === -1) { this._send(conn, {type: 'error', msg: '房间已满'}); conn.close(); return; }
+        this.playerSlots[slot] = {name: data.name || '玩家', avatar: AVATARS_DEFAULT[slot], isAI: false, isConnected: true};
+        this.connections.set(slot, conn);
+        this._send(conn, {type: 'welcome', slotIndex: slot, roomCode: this.roomCode});
+        this._broadcastRoomUpdate();
+        UI.updateWaitingRoom();
+        conn.on('data', (raw2) => {
+          const d = typeof raw2 === 'string' ? JSON.parse(raw2) : raw2;
+          this._onHostMessage(slot, d);
+        });
+      };
+      conn.on('data', onFirst);
+      conn.on('close', () => this._onSlotDisconnect(conn));
+    });
+  },
+
+  _onSlotDisconnect(conn) {
+    for (const [si, c] of this.connections.entries()) {
+      if (c === conn) {
+        const name = this.playerSlots[si].name;
+        this.playerSlots[si] = {name: AI_NAMES[si-1]||'AI', avatar: AVATARS_DEFAULT[si], isAI: true, isConnected: false};
+        this.connections.delete(si);
+        this._broadcastRoomUpdate();
+        UI.updateWaitingRoom();
+        if (G.state === 'playing' || G.state === 'chooseLack') {
+          G.players[si].isRemote = false;
+          G.showToast(name + ' 断线了');
+          if (G.currentPlayer === si && !G.players[si].won) {
+            if (this.turnTimer) clearTimeout(this.turnTimer);
+            setTimeout(() => G.aiTurn(si), 300);
+          }
+          if (this.pendingReactions && this.pendingReactions.expected.has(si)) {
+            this.pendingReactions.responses[si] = {action: 'pass'};
+            G._checkReactionsComplete();
+          }
+          if (this.lackChoices && !(si in this.lackChoices)) {
+            G.aiChooseLack(si);
+            this.lackChoices[si] = G.players[si].lackSuit;
+            G._checkAllLackChosen();
+          }
+        }
+        break;
+      }
+    }
+  },
+
+  joinRoom(code, name) {
+    this.mode = 'client';
+    this.myName = name || '玩家';
+    this.roomCode = code.toUpperCase();
+    document.getElementById('join-status').textContent = '连接中...';
+    this.peer = new Peer();
+    this.peer.on('open', () => {
+      const conn = this.peer.connect('MJ-' + this.roomCode, {reliable: true});
+      this.hostConn = conn;
+      conn.on('open', () => { this._send(conn, {type: 'join', name: this.myName}); });
+      conn.on('data', (raw) => {
+        const d = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        this._onClientMessage(d);
+      });
+      conn.on('close', () => { G.showToast('与房主断开连接'); this.cleanup(); G.backToLobby(); });
+      conn.on('error', () => { document.getElementById('join-status').textContent = '连接失败'; });
+    });
+    this.peer.on('error', (err) => { document.getElementById('join-status').textContent = '连接失败: ' + err.type; });
+    setTimeout(() => { if (!this.hostConn || !this.hostConn.open) document.getElementById('join-status').textContent = '连接超时'; }, 10000);
+  },
+
+  _send(conn, msg) { if (conn && conn.open) conn.send(JSON.stringify(msg)); },
+  sendToSlot(si, msg) { const c = this.connections.get(si); if (c) this._send(c, msg); },
+  broadcast(msg) { for (const [, c] of this.connections) this._send(c, msg); },
+  _broadcastRoomUpdate() {
+    const slots = this.playerSlots.map(s => ({name: s.name, avatar: s.avatar, isAI: s.isAI, isConnected: s.isConnected}));
+    this.broadcast({type: 'room-update', slots});
+  },
+
+  broadcastState() {
+    if (this.mode !== 'host') return;
+    for (const [si] of this.connections) {
+      this.sendToSlot(si, this._stateFor(si));
+    }
+  },
+
+  _stateFor(forSlot) {
+    const p = G.players[forSlot];
+    return {
+      type: 'state',
+      currentPlayer: G.currentPlayer,
+      deckCount: G.deck.length,
+      discardPile: G.discardPile.map(d => ({tile:{suit:d.tile.suit,value:d.tile.value,id:d.tile.id}, from:d.from})),
+      myHand: p.hand.map(t => ({suit:t.suit,value:t.value,id:t.id})),
+      myMelds: p.melds.map(m => ({type:m.type, tiles:m.tiles.map(t=>({suit:t.suit,value:t.value,id:t.id})), concealed:!!m.concealed})),
+      myLackSuit: p.lackSuit,
+      drawnTileId: (G.currentPlayer === forSlot && G.drawnTile) ? G.drawnTile.id : null,
+      winners: G.winners,
+      players: G.players.map(pl => ({
+        name:pl.name, avatar:pl.avatar, handCount:pl.hand.length,
+        melds:pl.melds.map(m=>({type:m.type, tiles:m.tiles.map(t=>({suit:t.suit,value:t.value,id:t.id})), concealed:!!m.concealed})),
+        lackSuit:pl.lackSuit, won:pl.won
+      }))
+    };
+  },
+
+  // --- Host receives from client ---
+  _onHostMessage(si, data) {
+    switch(data.type) {
+      case 'choose-lack':
+        if (G.state !== 'chooseLack' || !this.lackChoices) return;
+        G.players[si].lackSuit = data.suit;
+        this.lackChoices[si] = data.suit;
+        G._checkAllLackChosen();
+        break;
+      case 'discard':
+        if (G.currentPlayer !== si) return;
+        if (this.turnTimer) clearTimeout(this.turnTimer);
+        const p = G.players[si];
+        const idx = p.hand.findIndex(t => t.id === data.tileId);
+        if (idx === -1) return;
+        const tile = p.hand.splice(idx, 1)[0];
+        G.drawnTile = null;
+        G.afterDiscard(si, tile);
+        break;
+      case 'action':
+        if (data.action === 'selfwin') {
+          if (G.currentPlayer !== si) return;
+          if (this.turnTimer) clearTimeout(this.turnTimer);
+          G.playerWin(si);
+        } else if (this.pendingReactions && this.pendingReactions.expected.has(si)) {
+          this.pendingReactions.responses[si] = {action: data.action};
+          G._checkReactionsComplete();
+        }
+        break;
+      case 'concealed-kong':
+        if (G.currentPlayer !== si) return;
+        if (this.turnTimer) clearTimeout(this.turnTimer);
+        G.doConcealedKong(si, data.target);
+        break;
+      case 'supplement-kong':
+        if (G.currentPlayer !== si) return;
+        if (this.turnTimer) clearTimeout(this.turnTimer);
+        G.doSupplementKong(si, data.target);
+        break;
+    }
+  },
+
+  // --- Client receives from host ---
+  _onClientMessage(data) {
+    switch(data.type) {
+      case 'welcome':
+        this.myIndex = data.slotIndex;
+        UI.hideJoinDialog();
+        UI.showWaitingRoom();
+        break;
+      case 'room-update':
+        this.playerSlots = data.slots;
+        UI.updateWaitingRoom();
+        break;
+      case 'error':
+        document.getElementById('join-status').textContent = data.msg;
+        break;
+      case 'choose-lack-phase':
+        document.getElementById('waiting-room').classList.remove('active');
+        G.players = data.players.map((p,i) => ({
+          name:p.name, avatar:p.avatar, isLocal:i===this.myIndex, isRemote:false,
+          hand: i===this.myIndex ? data.hand.map(t=>({...t})) : [],
+          melds:[], discards:[], lackSuit:null, won:false, winOrder:-1
+        }));
+        G.state = 'chooseLack';
+        G._showChooseLackUI();
+        break;
+      case 'state':
+        this._applyState(data);
+        break;
+      case 'action-request':
+        this._handleActionReq(data);
+        break;
+      case 'toast':
+        G.showToast(data.text);
+        break;
+      case 'game-over':
+        G.winners = data.winners;
+        for (let i = 0; i < 4; i++) { G.players[i].name = data.players[i].name; G.players[i].avatar = data.players[i].avatar; G.players[i].won = data.players[i].won; }
+        G._showResultScreen();
+        break;
+    }
+  },
+
+  _applyState(data) {
+    const mi = this.myIndex;
+    if (!G.players || G.players.length !== 4) {
+      G.players = data.players.map((p,i) => ({name:p.name,avatar:p.avatar,isLocal:i===mi,isRemote:false,hand:[],melds:p.melds,discards:[],lackSuit:p.lackSuit,won:p.won,winOrder:-1}));
+    }
+    G.currentPlayer = data.currentPlayer;
+    G._deckCount = data.deckCount;
+    G.discardPile = data.discardPile;
+    G.winners = data.winners || [];
+    G.gameOver = false;
+    G.state = 'playing';
+    G.players[mi].hand = data.myHand;
+    G.players[mi].melds = data.myMelds;
+    G.players[mi].lackSuit = data.myLackSuit;
+    G.drawnTile = data.drawnTileId != null ? {id: data.drawnTileId} : null;
+    for (let i = 0; i < 4; i++) {
+      const pd = data.players[i];
+      G.players[i].name = pd.name; G.players[i].avatar = pd.avatar;
+      G.players[i].melds = pd.melds; G.players[i].lackSuit = pd.lackSuit; G.players[i].won = pd.won;
+      if (i !== mi) G.players[i].hand = new Array(pd.handCount).fill(null);
+    }
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('choose-lack').classList.remove('active');
+    document.getElementById('result').classList.remove('active');
+    document.getElementById('waiting-room').classList.remove('active');
+    document.getElementById('game-table').classList.add('active');
+    const rt = document.getElementById('room-tag');
+    rt.style.display = ''; rt.textContent = '房间 ' + this.roomCode;
+    G.selectedTileId = -1;
+    document.getElementById('action-bar').innerHTML = '';
+    G.render();
+  },
+
+  _handleActionReq(data) {
+    const bar = document.getElementById('action-bar');
+    bar.innerHTML = '';
+    if (data.actions.includes('turn')) {
+      this.waitingForTurn = true;
+      if (data.canSelfWin) {
+        const b = document.createElement('button'); b.className='act-btn act-btn-win'; b.textContent='胡牌';
+        b.onclick = () => { this.waitingForTurn=false; bar.innerHTML=''; this._send(this.hostConn,{type:'action',action:'selfwin'}); };
+        bar.appendChild(b);
+      }
+      if (data.concealedKongs) for (const kt of data.concealedKongs) {
+        const b = document.createElement('button'); b.className='act-btn act-btn-kong';
+        b.textContent='杠 '+VALUE_LABELS[kt.value]+SUIT_LABELS[kt.suit];
+        b.onclick = () => { this.waitingForTurn=false; bar.innerHTML=''; this._send(this.hostConn,{type:'concealed-kong',target:kt}); };
+        bar.appendChild(b);
+      }
+      if (data.supplementKongs) for (const sk of data.supplementKongs) {
+        const b = document.createElement('button'); b.className='act-btn act-btn-kong';
+        b.textContent='补杠 '+VALUE_LABELS[sk.value]+SUIT_LABELS[sk.suit];
+        b.onclick = () => { this.waitingForTurn=false; bar.innerHTML=''; this._send(this.hostConn,{type:'supplement-kong',target:sk}); };
+        bar.appendChild(b);
+      }
+    } else {
+      this.waitingForTurn = false;
+      if (data.actions.includes('hu')) {
+        const b = document.createElement('button'); b.className='act-btn act-btn-win'; b.textContent='胡！';
+        b.onclick = () => { bar.innerHTML=''; this._send(this.hostConn,{type:'action',action:'hu'}); };
+        bar.appendChild(b);
+      }
+      if (data.actions.includes('kong')) {
+        const b = document.createElement('button'); b.className='act-btn act-btn-kong'; b.textContent='杠';
+        b.onclick = () => { bar.innerHTML=''; this._send(this.hostConn,{type:'action',action:'kong'}); };
+        bar.appendChild(b);
+      }
+      if (data.actions.includes('pong')) {
+        const b = document.createElement('button'); b.className='act-btn act-btn-pong'; b.textContent='碰';
+        b.onclick = () => { bar.innerHTML=''; this._send(this.hostConn,{type:'action',action:'pong'}); };
+        bar.appendChild(b);
+      }
+      const pb = document.createElement('button'); pb.className='act-btn act-btn-pass'; pb.textContent='过';
+      pb.onclick = () => { bar.innerHTML=''; this._send(this.hostConn,{type:'action',action:'pass'}); };
+      bar.appendChild(pb);
+    }
+  },
+
+  cleanup() {
+    if (this.peer) { try { this.peer.destroy(); } catch(e){} this.peer = null; }
+    this.connections.clear();
+    this.hostConn = null;
+    this.mode = 'local';
+    this.myIndex = 0;
+    this.waitingForTurn = false;
+    this.pendingReactions = null;
+    if (this.turnTimer) clearTimeout(this.turnTimer);
+    if (this.reactionTimer) clearTimeout(this.reactionTimer);
+    if (this.lackTimer) clearTimeout(this.lackTimer);
+  }
+};
+
+// ===================== GAME STATE =====================
+const G = {
+  state: 'lobby', players: [], deck: [], currentPlayer: 0,
+  discardPile: [], lastDiscard: null, lastDiscardFrom: -1,
+  selectedTileId: -1, winners: [], drawnTile: null,
+  actionTimeout: null, gameOver: false, _deckCount: 0,
+
+  mi() { return Net.myIndex; },
+
+  // ---- START (local single-player) ----
+  startLocalGame() {
+    Net.mode = 'local'; Net.myIndex = 0;
+    this._initGame(['你', ...AI_NAMES], AVATARS_DEFAULT, 0);
+  },
+
+  // ---- START (host multiplayer) ----
+  startMultiplayerGame() {
+    const names = Net.playerSlots.map(s => s.name);
+    const avatars = Net.playerSlots.map(s => s.avatar);
+    this._initGame(names, avatars, 0);
+  },
+
+  _initGame(names, avatars, dealerIndex) {
+    tileIdCounter = 0;
+    this.gameOver = false; this.winners = []; this.discardPile = [];
+    this.lastDiscard = null; this.lastDiscardFrom = -1;
+    this.selectedTileId = -1; this.drawnTile = null;
+    if (this.actionTimeout) clearTimeout(this.actionTimeout);
+
+    this.players = names.map((name, i) => ({
+      name, avatar: avatars[i],
+      isLocal: i === Net.myIndex,
+      isRemote: Net.mode === 'host' && !Net.playerSlots[i].isAI && i !== 0,
+      hand: [], melds: [], discards: [],
+      lackSuit: null, won: false, winOrder: -1
+    }));
+
+    this.deck = createDeck(); shuffle(this.deck);
+    for (let i = 0; i < 13; i++) for (let p = 0; p < 4; p++) this.players[p].hand.push(this.deck.pop());
+    this.players[dealerIndex].hand.push(this.deck.pop());
+    this.currentPlayer = dealerIndex;
+    for (const p of this.players) sortTiles(p.hand);
+
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('result').classList.remove('active');
+    document.getElementById('game-table').classList.remove('active');
+    document.getElementById('choose-lack').classList.remove('active');
+    document.getElementById('waiting-room').classList.remove('active');
+    document.getElementById('action-bar').innerHTML = '';
+
+    const rt = document.getElementById('room-tag');
+    if (Net.mode !== 'local') { rt.style.display = ''; rt.textContent = '房间 ' + Net.roomCode; }
+    else { rt.style.display = 'none'; }
+
+    this.showChooseLack();
+  },
+
+  // ---- CHOOSE LACK ----
+  showChooseLack() {
+    this.state = 'chooseLack';
+    if (Net.mode === 'host') {
+      Net.lackChoices = {};
+      // AI choose immediately
+      for (let i = 0; i < 4; i++) {
+        if (!this.players[i].isLocal && !this.players[i].isRemote) {
+          this.aiChooseLack(i);
+          Net.lackChoices[i] = this.players[i].lackSuit;
+        }
+      }
+      // Send choose-lack-phase to remote players
+      const playerInfo = this.players.map(p => ({name:p.name, avatar:p.avatar}));
+      for (const [si] of Net.connections) {
+        Net.sendToSlot(si, {
+          type: 'choose-lack-phase',
+          players: playerInfo,
+          hand: this.players[si].hand.map(t => ({suit:t.suit, value:t.value, id:t.id}))
+        });
+      }
+      // Show UI for host
+      this._showChooseLackUI();
+      // Timeout
+      Net.lackTimer = setTimeout(() => {
+        for (let i = 0; i < 4; i++) {
+          if (!(i in Net.lackChoices)) { this.aiChooseLack(i); Net.lackChoices[i] = this.players[i].lackSuit; }
+        }
+        this._allLackChosen();
+      }, 30000);
+    } else if (Net.mode === 'client') {
+      // Client waits for choose-lack-phase message
+    } else {
+      // Local mode
+      this._showChooseLackUI();
+      for (let i = 1; i < 4; i++) this.aiChooseLack(i);
+    }
+  },
+
+  _showChooseLackUI() {
+    const el = document.getElementById('choose-lack');
+    el.classList.add('active');
+    const mi = this.mi();
+    const preview = document.getElementById('lack-hand-preview');
+    preview.innerHTML = '';
+    const previewTiles = [...this.players[mi].hand];
+    sortTiles(previewTiles);
+    let prevSuit = null;
+    for (const t of previewTiles) {
+      if (prevSuit !== null && t.suit !== prevSuit) {
+        const gap = document.createElement('div'); gap.className = 'suit-gap'; preview.appendChild(gap);
+      }
+      prevSuit = t.suit;
+      preview.appendChild(createTileDOM(t));
+    }
+    const wc = countSuit(this.players[mi].hand, 'wan');
+    const tc = countSuit(this.players[mi].hand, 'tiao');
+    const gc = countSuit(this.players[mi].hand, 'tong');
+    document.getElementById('lack-count').textContent = '万:'+wc+'张  条:'+tc+'张  筒:'+gc+'张';
+  },
+
+  aiChooseLack(pi) {
+    const p = this.players[pi];
+    const counts = SUITS.map(s => ({suit:s, count:countSuit(p.hand, s)}));
+    counts.sort((a,b) => a.count - b.count);
+    p.lackSuit = counts[0].suit;
+  },
+
+  chooseLack(suit) {
+    if (Net.mode === 'client') {
+      Net._send(Net.hostConn, {type: 'choose-lack', suit});
+      document.getElementById('choose-lack').classList.remove('active');
+      G.showToast('等待其他玩家...');
+      return;
+    }
+    const mi = this.mi();
+    this.players[mi].lackSuit = suit;
+    document.getElementById('choose-lack').classList.remove('active');
+    if (Net.mode === 'host') {
+      Net.lackChoices[mi] = suit;
+      this._checkAllLackChosen();
+    } else {
+      this.startPlaying();
+    }
+  },
+
+  _checkAllLackChosen() {
+    for (let i = 0; i < 4; i++) { if (!(i in Net.lackChoices)) return; }
+    if (Net.lackTimer) clearTimeout(Net.lackTimer);
+    this._allLackChosen();
+  },
+
+  _allLackChosen() {
+    for (let i = 0; i < 4; i++) this.players[i].lackSuit = Net.lackChoices[i] || this.players[i].lackSuit;
+    this.startPlaying();
+  },
+
+  // ---- MAIN GAME ----
+  startPlaying() {
+    this.state = 'playing';
+    document.getElementById('game-table').classList.add('active');
+    this.drawnTile = this.players[this.currentPlayer].hand[this.players[this.currentPlayer].hand.length - 1];
+    if (Net.mode === 'host') Net.broadcastState();
+    this.render();
+    this.handleTurn();
+  },
+
+  handleTurn() {
+    if (this.gameOver) return;
+    const cp = this.currentPlayer;
+    const p = this.players[cp];
+    if (p.won) { this.nextPlayer(); return; }
+    if (Net.mode === 'host') Net.broadcastState();
+    this.render();
+
+    if (p.isLocal) {
+      this.showPlayerActions();
+    } else if (p.isRemote) {
+      const req = {type:'action-request', actions:['turn'],
+        canSelfWin: canPlayerWin(p),
+        concealedKongs: this.findConcealedKongs(p),
+        supplementKongs: this.findSupplementKongs(p)};
+      Net.sendToSlot(cp, req);
+      Net.turnTimer = setTimeout(() => this.aiTurn(cp), 30000);
+    } else {
+      this.actionTimeout = setTimeout(() => this.aiTurn(cp), 600);
+    }
+  },
+
+  showPlayerActions() {
+    const bar = document.getElementById('action-bar');
+    bar.innerHTML = '';
+    const mi = this.mi();
+    const p = this.players[mi];
+    if (canPlayerWin(p)) {
+      const b = document.createElement('button'); b.className='act-btn act-btn-win'; b.textContent='胡牌';
+      b.onclick = () => this.playerWin(mi);
+      bar.appendChild(b);
+    }
+    for (const kt of this.findConcealedKongs(p)) {
+      const b = document.createElement('button'); b.className='act-btn act-btn-kong';
+      b.textContent='杠 '+VALUE_LABELS[kt.value]+SUIT_LABELS[kt.suit];
+      b.onclick = () => this.doConcealedKong(mi, kt);
+      bar.appendChild(b);
+    }
+    for (const sk of this.findSupplementKongs(p)) {
+      const b = document.createElement('button'); b.className='act-btn act-btn-kong';
+      b.textContent='补杠 '+VALUE_LABELS[sk.value]+SUIT_LABELS[sk.suit];
+      b.onclick = () => this.doSupplementKong(mi, sk);
+      bar.appendChild(b);
+    }
+  },
+
+  findConcealedKongs(player) {
+    const counts = {};
+    for (const t of player.hand) { const k=tileKey(t); counts[k]=(counts[k]||0)+1; }
+    const r = [];
+    for (const k in counts) { if (counts[k]===4) { const [s,v]=k.split('-'); if(s!==player.lackSuit) r.push({suit:s,value:parseInt(v)}); } }
+    return r;
+  },
+
+  findSupplementKongs(player) {
+    const r = [];
+    for (const meld of player.melds) {
+      if (meld.type==='pong') {
+        const mt=meld.tiles[0];
+        if (player.hand.some(t=>t.suit===mt.suit&&t.value===mt.value)) r.push({suit:mt.suit,value:mt.value});
+      }
+    }
+    return r;
+  },
+
+  selectTile(tileId) {
+    if (this.state !== 'playing') return;
+    const mi = this.mi();
+
+    if (Net.mode === 'client') {
+      if (!Net.waitingForTurn) return;
+      if (this.selectedTileId === tileId) {
+        Net._send(Net.hostConn, {type:'discard', tileId});
+        this.selectedTileId = -1; Net.waitingForTurn = false;
+        document.getElementById('action-bar').innerHTML = '';
+        this.render();
+      } else {
+        this.selectedTileId = tileId;
+        this.render();
+        const tile = this.players[mi].hand.find(t=>t.id===tileId);
+        if (!tile) return;
+        const bar = document.getElementById('action-bar');
+        const keep = Array.from(bar.querySelectorAll('.act-btn-win,.act-btn-kong'));
+        bar.innerHTML = ''; keep.forEach(b=>bar.appendChild(b));
+        const b = document.createElement('button'); b.className='act-btn act-btn-discard';
+        b.textContent='出 '+VALUE_LABELS[tile.value]+SUIT_LABELS[tile.suit];
+        b.onclick = () => { Net._send(Net.hostConn,{type:'discard',tileId}); this.selectedTileId=-1; Net.waitingForTurn=false; bar.innerHTML=''; this.render(); };
+        bar.appendChild(b);
+      }
+      return;
+    }
+
+    if (this.currentPlayer !== mi || this.players[mi].won) return;
+    if (this.selectedTileId === tileId) { this.playerDiscard(tileId); }
+    else { this.selectedTileId = tileId; this.render(); this.showDiscardButton(tileId); }
+  },
+
+  showDiscardButton(tileId) {
+    const bar = document.getElementById('action-bar');
+    const keep = Array.from(bar.querySelectorAll('.act-btn-win,.act-btn-kong'));
+    bar.innerHTML = ''; keep.forEach(b=>bar.appendChild(b));
+    const mi = this.mi();
+    const tile = this.players[mi].hand.find(t=>t.id===tileId);
+    if (!tile) return;
+    const b = document.createElement('button'); b.className='act-btn act-btn-discard';
+    b.textContent='出 '+VALUE_LABELS[tile.value]+SUIT_LABELS[tile.suit];
+    b.onclick = () => this.playerDiscard(tileId);
+    bar.appendChild(b);
+  },
+
+  playerDiscard(tileId) {
+    const mi = this.mi();
+    const p = this.players[mi];
+    const idx = p.hand.findIndex(t=>t.id===tileId);
+    if (idx===-1) return;
+    const tile = p.hand.splice(idx,1)[0];
+    this.selectedTileId = -1; this.drawnTile = null;
+    this.afterDiscard(mi, tile);
+  },
+
+  afterDiscard(pi, tile) {
+    this.players[pi].discards.push(tile);
+    this.discardPile.push({tile, from:pi});
+    this.lastDiscard = tile; this.lastDiscardFrom = pi;
+    if (Net.mode === 'host') Net.broadcastState();
+    this.render();
+    this.checkReactions(pi, tile);
+  },
+
+  // ---- REACTIONS ----
+  checkReactions(fromPi, tile) {
+    if (Net.mode === 'local') { this._checkReactionsLocal(fromPi, tile); return; }
+    // Multiplayer (host mode)
+    const reactions = {fromPi, tile, responses:{}, expected: new Set(), resolved:false};
+    Net.pendingReactions = reactions;
+    for (let i = 1; i <= 3; i++) {
+      const pi = (fromPi+i)%4; const p = this.players[pi];
+      if (p.won) continue;
+      let cw = canWinWith(p, tile), ck=false, cp=false;
+      if (tile.suit !== p.lackSuit) {
+        const cnt = p.hand.filter(t=>t.suit===tile.suit&&t.value===tile.value).length;
+        ck = cnt===3; cp = cnt>=2;
+      }
+      if (!cw && !ck && !cp) continue;
+      if (p.isLocal) {
+        reactions.expected.add(pi);
+        this._showLocalReaction(pi, tile, fromPi, cw, ck, cp);
+      } else if (p.isRemote) {
+        reactions.expected.add(pi);
+        const acts=[]; if(cw)acts.push('hu'); if(ck)acts.push('kong'); if(cp)acts.push('pong'); acts.push('pass');
+        Net.sendToSlot(pi, {type:'action-request', actions:acts, tile:{suit:tile.suit,value:tile.value,id:tile.id}});
+      } else {
+        // AI
+        if (cw) reactions.responses[pi]={action:'hu'};
+        else if (ck) reactions.responses[pi]={action:'kong'};
+        else if (cp && tile.suit!==p.lackSuit) reactions.responses[pi]={action:'pong'};
+        else reactions.responses[pi]={action:'pass'};
+      }
+    }
+    Net.reactionTimer = setTimeout(() => {
+      for (const pi of reactions.expected) { if(!(pi in reactions.responses)) reactions.responses[pi]={action:'pass'}; }
+      this._resolveReactions();
+    }, 15000);
+    this._checkReactionsComplete();
+  },
+
+  _showLocalReaction(pi, tile, fromPi, cw, ck, cp) {
+    const bar = document.getElementById('action-bar'); bar.innerHTML = '';
+    const respond = (action) => { bar.innerHTML=''; Net.pendingReactions.responses[pi]={action}; this._checkReactionsComplete(); };
+    if (cw) { const b=document.createElement('button'); b.className='act-btn act-btn-win'; b.textContent='胡！'; b.onclick=()=>respond('hu'); bar.appendChild(b); }
+    if (ck) { const b=document.createElement('button'); b.className='act-btn act-btn-kong'; b.textContent='杠'; b.onclick=()=>respond('kong'); bar.appendChild(b); }
+    if (cp) { const b=document.createElement('button'); b.className='act-btn act-btn-pong'; b.textContent='碰'; b.onclick=()=>respond('pong'); bar.appendChild(b); }
+    const pb=document.createElement('button'); pb.className='act-btn act-btn-pass'; pb.textContent='过'; pb.onclick=()=>respond('pass'); bar.appendChild(pb);
+  },
+
+  _checkReactionsComplete() {
+    const r = Net.pendingReactions; if (!r||r.resolved) return;
+    for (const pi of r.expected) { if(!(pi in r.responses)) return; }
+    r.resolved = true;
+    if (Net.reactionTimer) clearTimeout(Net.reactionTimer);
+    this._resolveReactions();
+  },
+
+  _resolveReactions() {
+    const r = Net.pendingReactions; if (!r) return;
+    Net.pendingReactions = null;
+    const {fromPi, tile, responses} = r;
+    // Priority: hu > kong > pong
+    for (let i=1;i<=3;i++) { const pi=(fromPi+i)%4; if(responses[pi]&&responses[pi].action==='hu') {
+      this.discardPile.pop(); this.players[fromPi].discards.pop();
+      this.players[pi].hand.push(tile); sortTiles(this.players[pi].hand);
+      this.playerWin(pi); return;
+    }}
+    for (let i=1;i<=3;i++) { const pi=(fromPi+i)%4; if(responses[pi]&&responses[pi].action==='kong') {
+      this.discardPile.pop(); this.players[fromPi].discards.pop();
+      this.doExposedKong(pi, tile); return;
+    }}
+    for (let i=1;i<=3;i++) { const pi=(fromPi+i)%4; if(responses[pi]&&responses[pi].action==='pong') {
+      this.discardPile.pop(); this.players[fromPi].discards.pop();
+      this.doPong(pi, tile); return;
+    }}
+    // No reaction
+    this.actionTimeout = setTimeout(() => {
+      this.currentPlayer = (fromPi+1)%4;
+      while(this.players[this.currentPlayer].won) { this.currentPlayer=(this.currentPlayer+1)%4; if(this.currentPlayer===fromPi){this.endGame();return;} }
+      this.drawAndPlay();
+    }, 300);
+  },
+
+  // Local mode reactions (original logic)
+  _checkReactionsLocal(fromPi, tile) {
+    let winPlayers=[], kongPlayer=-1, pongPlayer=-1;
+    for (let i=1;i<=3;i++) {
+      const pi=(fromPi+i)%4, p=this.players[pi]; if(p.won) continue;
+      if(canWinWith(p,tile)) winPlayers.push(pi);
+      if(tile.suit!==p.lackSuit) {
+        const cnt=p.hand.filter(t=>t.suit===tile.suit&&t.value===tile.value).length;
+        if(cnt===3&&kongPlayer===-1) kongPlayer=pi;
+        if(cnt>=2&&pongPlayer===-1) pongPlayer=pi;
+      }
+    }
+    const mi=this.mi(), hw=winPlayers.includes(mi), hk=kongPlayer===mi, hp=pongPlayer===mi;
+    if (hw||hk||hp) { this._showReactionBtnsLocal(tile,fromPi,hw,hk,hp,winPlayers,kongPlayer,pongPlayer); return; }
+    this._handleAIReactions(fromPi,tile,winPlayers,kongPlayer,pongPlayer);
+  },
+
+  _showReactionBtnsLocal(tile,fromPi,cw,ck,cp,winPlayers,kongPi,pongPi) {
+    const bar=document.getElementById('action-bar'); bar.innerHTML=''; const mi=this.mi();
+    if(cw){const b=document.createElement('button');b.className='act-btn act-btn-win';b.textContent='胡！';
+      b.onclick=()=>{this.discardPile.pop();this.players[fromPi].discards.pop();this.players[mi].hand.push(tile);sortTiles(this.players[mi].hand);this.playerWin(mi);};bar.appendChild(b);}
+    if(ck){const b=document.createElement('button');b.className='act-btn act-btn-kong';b.textContent='杠';
+      b.onclick=()=>{bar.innerHTML='';this.discardPile.pop();this.players[fromPi].discards.pop();this.doExposedKong(mi,tile);};bar.appendChild(b);}
+    if(cp){const b=document.createElement('button');b.className='act-btn act-btn-pong';b.textContent='碰';
+      b.onclick=()=>{bar.innerHTML='';this.discardPile.pop();this.players[fromPi].discards.pop();this.doPong(mi,tile);};bar.appendChild(b);}
+    const pb=document.createElement('button');pb.className='act-btn act-btn-pass';pb.textContent='过';
+    pb.onclick=()=>{bar.innerHTML='';const aw=winPlayers.filter(p=>p!==mi),ak=kongPi>0?kongPi:-1,ap=pongPi>0?pongPi:-1;this._handleAIReactions(fromPi,tile,aw,ak,ap);};
+    bar.appendChild(pb);
+  },
+
+  _handleAIReactions(fromPi,tile,winPlayers,kongPi,pongPi) {
+    const aw=winPlayers.filter(p=>!this.players[p].won);
+    if(aw.length>0){const w=aw[0];this.actionTimeout=setTimeout(()=>{this.discardPile.pop();this.players[fromPi].discards.pop();this.players[w].hand.push(tile);sortTiles(this.players[w].hand);this.playerWin(w);},400);return;}
+    if(kongPi>0&&!this.players[kongPi].won){this.actionTimeout=setTimeout(()=>{this.discardPile.pop();this.players[fromPi].discards.pop();this.doExposedKong(kongPi,tile);},400);return;}
+    if(pongPi>0&&!this.players[pongPi].won&&tile.suit!==this.players[pongPi].lackSuit){this.actionTimeout=setTimeout(()=>{this.discardPile.pop();this.players[fromPi].discards.pop();this.doPong(pongPi,tile);},400);return;}
+    this.actionTimeout=setTimeout(()=>{this.currentPlayer=(fromPi+1)%4;while(this.players[this.currentPlayer].won){this.currentPlayer=(this.currentPlayer+1)%4;if(this.currentPlayer===fromPi){this.endGame();return;}}this.drawAndPlay();},300);
+  },
+
+  drawAndPlay() {
+    if (this.gameOver) return;
+    if (this.deck.length === 0) { this.endGame(); return; }
+    const p = this.players[this.currentPlayer];
+    const tile = this.deck.pop();
+    p.hand.push(tile); this.drawnTile = tile;
+    this.render(); this.handleTurn();
+  },
+
+  // ---- ACTIONS ----
+  playerWin(pi) {
+    const p = this.players[pi];
+    p.won = true; p.winOrder = this.winners.length; this.winners.push(pi);
+    this.showToast(p.name + ' 胡了！');
+    document.getElementById('action-bar').innerHTML = '';
+    if (Net.mode === 'host') Net.broadcastState();
+    const remaining = this.players.filter(p=>!p.won);
+    if (remaining.length <= 1) { this.actionTimeout = setTimeout(()=>this.endGame(), 1200); return; }
+    this.actionTimeout = setTimeout(() => {
+      this.currentPlayer = (pi+1)%4;
+      while(this.players[this.currentPlayer].won) this.currentPlayer=(this.currentPlayer+1)%4;
+      this.drawAndPlay();
+    }, 1000);
+  },
+
+  doPong(pi, tile) {
+    const p = this.players[pi];
+    const matching=[], remaining=[];
+    for(const t of p.hand){if(matching.length<2&&t.suit===tile.suit&&t.value===tile.value)matching.push(t);else remaining.push(t);}
+    p.hand = remaining;
+    p.melds.push({type:'pong', tiles:[tile,...matching]});
+    this.currentPlayer = pi; this.drawnTile = null;
+    this.showToast('碰！');
+    if (Net.mode === 'host') Net.broadcastState();
+    this.render();
+    if (p.isLocal) { this.showPlayerActions(); }
+    else if (p.isRemote) {
+      Net.sendToSlot(pi, {type:'action-request', actions:['turn'], canSelfWin:false, concealedKongs:[], supplementKongs:[]});
+      Net.turnTimer = setTimeout(()=>this.aiDiscard(pi), 30000);
+    } else { this.actionTimeout = setTimeout(()=>this.aiDiscard(pi), 500); }
+  },
+
+  doExposedKong(pi, tile) {
+    const p=this.players[pi]; const matching=[],remaining=[];
+    for(const t of p.hand){if(matching.length<3&&t.suit===tile.suit&&t.value===tile.value)matching.push(t);else remaining.push(t);}
+    p.hand=remaining; p.melds.push({type:'kong',tiles:[tile,...matching]});
+    this.currentPlayer=pi; this.showToast('杠！');
+    if(this.deck.length>0){const nt=this.deck.pop();p.hand.push(nt);this.drawnTile=nt;}
+    this.render(); this.handleTurn();
+  },
+
+  doConcealedKong(pi, kt) {
+    const p=this.players[pi]; const tiles=[],remaining=[];
+    for(const t of p.hand){if(tiles.length<4&&t.suit===kt.suit&&t.value===kt.value)tiles.push(t);else remaining.push(t);}
+    p.hand=remaining; p.melds.push({type:'kong',tiles,concealed:true});
+    this.showToast('暗杠！');
+    if(this.deck.length>0){const nt=this.deck.pop();p.hand.push(nt);this.drawnTile=nt;}
+    this.render(); this.handleTurn();
+  },
+
+  doSupplementKong(pi, kt) {
+    const p=this.players[pi];
+    const idx=p.hand.findIndex(t=>t.suit===kt.suit&&t.value===kt.value);
+    if(idx===-1)return;
+    const tile=p.hand.splice(idx,1)[0];
+    for(const meld of p.melds){if(meld.type==='pong'&&meld.tiles[0].suit===kt.suit&&meld.tiles[0].value===kt.value){meld.type='kong';meld.tiles.push(tile);break;}}
+    this.showToast('补杠！');
+    if(this.deck.length>0){const nt=this.deck.pop();p.hand.push(nt);this.drawnTile=nt;}
+    this.render(); this.handleTurn();
+  },
+
+  // ---- AI ----
+  aiTurn(pi) {
+    if(this.gameOver) return;
+    const p=this.players[pi]; if(p.won){this.nextPlayer();return;}
+    if(canPlayerWin(p)){this.playerWin(pi);return;}
+    const kongs=this.findConcealedKongs(p); if(kongs.length>0){this.doConcealedKong(pi,kongs[0]);return;}
+    const sk=this.findSupplementKongs(p); if(sk.length>0){this.doSupplementKong(pi,sk[0]);return;}
+    this.aiDiscard(pi);
+  },
+
+  aiDiscard(pi) {
+    const p=this.players[pi]; let di=-1;
+    for(let i=0;i<p.hand.length;i++){if(p.hand[i].suit===p.lackSuit){di=i;break;}}
+    if(di===-1){
+      const scores=p.hand.map((t,i)=>{
+        let s=0;const sc=p.hand.filter(h=>h.suit===t.suit&&h.value===t.value).length;s+=sc*10;
+        const hl=p.hand.some(h=>h.suit===t.suit&&h.value===t.value-1),hr=p.hand.some(h=>h.suit===t.suit&&h.value===t.value+1);
+        const hl2=p.hand.some(h=>h.suit===t.suit&&h.value===t.value-2),hr2=p.hand.some(h=>h.suit===t.suit&&h.value===t.value+2);
+        if(hl&&hr)s+=20;else if(hl||hr)s+=12;else if(hl2||hr2)s+=5;
+        if(t.value===1||t.value===9)s-=2;return{idx:i,score:s};
+      });
+      scores.sort((a,b)=>a.score-b.score);di=scores[0].idx;
+    }
+    const tile=p.hand.splice(di,1)[0]; this.drawnTile=null; this.afterDiscard(pi,tile);
+  },
+
+  nextPlayer() {
+    this.currentPlayer=(this.currentPlayer+1)%4; let c=0;
+    while(this.players[this.currentPlayer].won&&c<4){this.currentPlayer=(this.currentPlayer+1)%4;c++;}
+    if(c>=4){this.endGame();return;} this.drawAndPlay();
+  },
+
+  // ---- END GAME ----
+  endGame() {
+    this.gameOver=true; this.state='result';
+    if(this.actionTimeout)clearTimeout(this.actionTimeout);
+    if(Net.mode==='host'){
+      Net.broadcast({type:'game-over', winners:[...this.winners],
+        players:this.players.map(p=>({name:p.name,avatar:p.avatar,won:p.won}))});
+    }
+    this._showResultScreen();
+  },
+
+  _showResultScreen() {
+    const mi=this.mi();
+    const icon=document.getElementById('result-icon'),heading=document.getElementById('result-heading'),body=document.getElementById('result-body');
+    if(this.winners.length===0){
+      icon.textContent='😅';heading.textContent='流局了！';
+      body.innerHTML='<div class="result-draw">没人胡牌，大家都请自己喝奶茶吧~</div>';
+    } else {
+      const myWon=this.players[mi]&&this.players[mi].won;
+      icon.textContent=myWon?'🏆':'🧋';heading.textContent=myWon?'你赢了！':'请客喝奶茶！';
+      let h='<div class="result-winner">🎉 '+this.winners.map(i=>this.players[i].avatar+' '+this.players[i].name).join('、')+' 胡牌！</div>';
+      h+='<div class="result-losers">';
+      const teas=['珍珠奶茶','芋泥啵啵','杨枝甘露','椰椰芒芒','奶绿','乌龙奶茶','红豆奶茶','黑糖鲜奶'];
+      for(const p of this.players){if(!p.won){const tea=teas[Math.floor(Math.random()*teas.length)];
+        h+='<div class="result-loser"><span class="result-loser-name">'+p.avatar+' '+p.name+'</span><span class="result-loser-penalty">👉 请一杯'+tea+'</span></div>';}}
+      h+='</div>';body.innerHTML=h;
+    }
+    document.getElementById('game-table').classList.remove('active');
+    document.getElementById('result').classList.add('active');
+    // Set up play-again button
+    document.getElementById('result-play-btn').onclick = () => {
+      if(Net.mode==='local') this.startLocalGame();
+      else { document.getElementById('result').classList.remove('active'); UI.showWaitingRoom(); }
+    };
+  },
+
+  exitGame() {
+    this.gameOver=true; if(this.actionTimeout)clearTimeout(this.actionTimeout);
+    if(Net.mode!=='local') { Net.cleanup(); }
+    document.getElementById('game-table').classList.remove('active');
+    document.getElementById('choose-lack').classList.remove('active');
+    document.getElementById('lobby').classList.remove('hidden');
+    this.state='lobby';
+  },
+
+  backToLobby() {
+    if(Net.mode!=='local') Net.cleanup();
+    document.getElementById('result').classList.remove('active');
+    document.getElementById('game-table').classList.remove('active');
+    document.getElementById('waiting-room').classList.remove('active');
+    document.getElementById('join-dialog').classList.remove('active');
+    document.getElementById('choose-lack').classList.remove('active');
+    document.getElementById('lobby').classList.remove('hidden');
+    this.state='lobby';
+  },
+
+  // ---- RENDER ----
+  render() {
+    this.renderAI(); this.renderDiscards(); this.renderPlayerHand();
+    this.renderDeckCount(); this.renderTurnIndicator();
+  },
+
+  renderAI() {
+    const area=document.getElementById('ai-area'); area.innerHTML='';
+    const mi=this.mi();
+    for(let i=0;i<4;i++){
+      if(i===mi) continue;
+      const p=this.players[i]; if(!p) continue;
+      const div=document.createElement('div');
+      div.className='ai-player'+(this.currentPlayer===i?' is-current':'')+(p.won?' is-won':'');
+      const handCount = p.hand ? p.hand.length : 0;
+      let st=handCount+'张'; if(p.won) st='已胡 ✓';
+      let lh=''; if(p.lackSuit) lh='<span class="ai-lack" data-suit="'+p.lackSuit+'">缺'+SUIT_LABELS[p.lackSuit]+'</span>';
+      let mh='';
+      if(p.melds) for(const meld of p.melds){mh+='<div class="meld-group">';for(const t of meld.tiles)mh+=createTileDOM(t).outerHTML;mh+='</div>';}
+      let bh=''; const sc=Math.min(handCount,13); for(let j=0;j<sc;j++)bh+='<div class="ai-tile-back"></div>';
+      div.innerHTML='<span class="ai-avatar">'+p.avatar+'</span><div class="ai-info"><div class="ai-name">'+p.name+' '+lh+'</div><div class="ai-status">'+st+'</div></div><div class="ai-melds">'+mh+'</div><div class="ai-tiles">'+bh+'</div>';
+      area.appendChild(div);
+    }
+  },
+
+  renderDiscards() {
+    const pool=document.getElementById('discard-pool'); pool.innerHTML='';
+    const startIdx=Math.max(0,this.discardPile.length-24);
+    for(let i=startIdx;i<this.discardPile.length;i++){
+      const {tile}=this.discardPile[i]; const el=createTileDOM(tile);
+      if(i===this.discardPile.length-1) el.classList.add('last-discard');
+      pool.appendChild(el);
+    }
+  },
+
+  renderPlayerHand() {
+    const container=document.getElementById('hand-container'); container.innerHTML='';
+    const mi=this.mi(); const p=this.players[mi]; if(!p) return;
+    const meldsDiv=document.getElementById('player-melds'); meldsDiv.innerHTML='';
+    if(p.melds) for(const meld of p.melds){const g=document.createElement('div');g.className='meld-group';for(const t of meld.tiles)g.appendChild(createTileDOM(t));meldsDiv.appendChild(g);}
+
+    if(!p.hand||p.hand.length===0) return;
+    const drawnId=(this.drawnTile&&p.hand.length>0)?this.drawnTile.id:-1;
+    let mainTiles=[],drawnTileObj=null;
+    for(const t of p.hand){if(drawnId>=0&&t.id===drawnId&&!drawnTileObj)drawnTileObj=t;else mainTiles.push(t);}
+    sortTiles(mainTiles);
+    const handDiv=document.createElement('div'); handDiv.className='hand-tiles';
+    let lastSuit=null;
+    for(const t of mainTiles){
+      if(lastSuit!==null&&t.suit!==lastSuit){const gap=document.createElement('div');gap.className='suit-gap';handDiv.appendChild(gap);}
+      lastSuit=t.suit;
+      const el=createTileDOM(t);
+      if(p.lackSuit&&t.suit===p.lackSuit) el.classList.add('is-lack');
+      if(t.id===this.selectedTileId) el.classList.add('selected');
+      el.onclick=()=>this.selectTile(t.id);
+      handDiv.appendChild(el);
+    }
+    if(drawnTileObj){
+      const el=createTileDOM(drawnTileObj); el.classList.add('hand-drawn');
+      if(p.lackSuit&&drawnTileObj.suit===p.lackSuit) el.classList.add('is-lack');
+      if(drawnTileObj.id===this.selectedTileId) el.classList.add('selected');
+      el.onclick=()=>this.selectTile(drawnTileObj.id);
+      handDiv.appendChild(el);
+    }
+    container.appendChild(handDiv);
+    const lackEl=document.getElementById('player-lack');
+    if(p.lackSuit){lackEl.style.display='';lackEl.dataset.suit=p.lackSuit;lackEl.textContent='缺'+SUIT_LABELS[p.lackSuit];}
+    else{lackEl.style.display='none';}
+    document.getElementById('player-name').textContent=p.name||'你';
+  },
+
+  renderDeckCount() {
+    const c = Net.mode==='client' ? (this._deckCount||0) : this.deck.length;
+    document.getElementById('deck-count').textContent='剩余 '+c;
+  },
+
+  renderTurnIndicator() {
+    const mi=this.mi(), el=document.getElementById('turn-indicator');
+    if(this.currentPlayer===mi&&this.players[mi]&&!this.players[mi].won){el.style.display='';el.textContent='轮到你了';}
+    else{el.style.display='none';}
+  },
+
+  showToast(text) {
+    const el=document.getElementById('toast'); el.textContent=text;
+    el.className='toast show';
+    setTimeout(()=>{el.className='toast hide';},1000);
+    setTimeout(()=>{el.className='toast';},1300);
+    if(Net.mode==='host') Net.broadcast({type:'toast',text});
+  }
+};
+
+// ===================== MULTIPLAYER UI =====================
+const UI = {
+  showCreateRoom() {
+    const name = prompt('你的昵称：','房主');
+    if(name===null) return;
+    Net.createRoom(name);
+  },
+  showJoinDialog() {
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('join-dialog').classList.add('active');
+    document.getElementById('join-status').textContent='';
+    document.getElementById('join-code').value='';
+    document.getElementById('join-name').value='';
+    document.getElementById('join-code').focus();
+  },
+  hideJoinDialog() {
+    document.getElementById('join-dialog').classList.remove('active');
+    document.getElementById('lobby').classList.remove('hidden');
+  },
+  doJoin() {
+    const code=document.getElementById('join-code').value.trim();
+    const name=document.getElementById('join-name').value.trim()||'玩家';
+    if(code.length!==4){document.getElementById('join-status').textContent='请输入4位房间码';return;}
+    Net.joinRoom(code, name);
+  },
+  showWaitingRoom() {
+    document.getElementById('lobby').classList.add('hidden');
+    document.getElementById('join-dialog').classList.remove('active');
+    document.getElementById('result').classList.remove('active');
+    document.getElementById('waiting-room').classList.add('active');
+    document.getElementById('wr-code').textContent=Net.roomCode;
+    this.updateWaitingRoom();
+  },
+  updateWaitingRoom() {
+    const seats=document.getElementById('wr-seats'); seats.innerHTML='';
+    const slots=Net.playerSlots;
+    for(let i=0;i<4;i++){
+      const s=slots[i]||{name:'空位',avatar:'⬜',isAI:true,isConnected:false};
+      const div=document.createElement('div');
+      const isMe=(Net.mode==='host'&&i===0)||(Net.mode==='client'&&i===Net.myIndex);
+      div.className='wr-seat'+(s.isAI?'':' occupied')+(isMe?' is-me':'');
+      let tag='';
+      if(i===0&&Net.mode!=='client') tag='<span class="wr-seat-tag">房主</span>';
+      else if(s.isAI) tag='<span class="wr-seat-empty">AI补位</span>';
+      else tag='<span class="wr-seat-tag">已加入</span>';
+      div.innerHTML='<span class="wr-seat-avatar">'+s.avatar+'</span><span class="wr-seat-name">'+s.name+'</span>'+tag;
+      seats.appendChild(div);
+    }
+    const btns=document.getElementById('wr-btns'); btns.innerHTML='';
+    if(Net.mode==='host'){
+      const b=document.createElement('button');b.className='lobby-btn';b.textContent='开始游戏';
+      b.onclick=()=>{ document.getElementById('waiting-room').classList.remove('active'); Net.broadcast({type:'game-start'}); G.startMultiplayerGame(); };
+      btns.appendChild(b);
+      const qb=document.createElement('button');qb.className='lobby-btn-sm';qb.textContent='解散';
+      qb.onclick=()=>{Net.cleanup();document.getElementById('waiting-room').classList.remove('active');document.getElementById('lobby').classList.remove('hidden');};
+      btns.appendChild(qb);
+    } else {
+      const qb=document.createElement('button');qb.className='lobby-btn-sm';qb.textContent='退出';
+      qb.onclick=()=>{Net.cleanup();document.getElementById('waiting-room').classList.remove('active');document.getElementById('lobby').classList.remove('hidden');};
+      btns.appendChild(qb);
+    }
+    const status=document.getElementById('wr-status');
+    const humanCount=slots.filter(s=>s&&!s.isAI).length;
+    status.textContent=Net.mode==='host'?humanCount+'/4 玩家已加入，空位将由AI补位':'等待房主开始游戏...';
+  },
+  copyCode() {
+    navigator.clipboard.writeText(Net.roomCode).then(()=>G.showToast('已复制')).catch(()=>{});
+  }
+};
+</script>
+</body>
+</html>
